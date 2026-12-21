@@ -64,8 +64,8 @@ export async function POST(req: NextRequest) {
 
     await clearLoginFailures(limitKey);
 
-    // Optional: full reset of block list + sessions (no limit ever applied)
-    if (body.resetDevices !== false) {
+    // Only wipe device registry when explicitly requested
+    if (body.resetDevices === true) {
       await clearAllAdminDeviceData();
     }
 
@@ -88,14 +88,25 @@ export async function POST(req: NextRequest) {
       /* optional tracking */
     }
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       ok: true,
       sessionId,
       email: user.email,
       unlimited: true,
-      reset: true,
-      message: "Admin session ready. No device limit.",
+      reset: body.resetDevices === true,
+      message: "Admin session ready.",
     });
+
+    // Cookie is source of truth for browser sessions; sessionId in JSON for legacy clients
+    res.cookies.set("store_admin_session", sessionId, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return res;
   } catch (err) {
     console.error("[admin/login]", err);
     return NextResponse.json(
