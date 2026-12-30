@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
 
 const ADMIN_EMAIL = (
@@ -11,16 +12,17 @@ const ADMIN_EMAIL = (
 const LEGACY_ADMIN_EMAILS = ["admin@hamaenterprise.ng"];
 
 function setupAllowed(req: Request): boolean {
-  if (process.env.ALLOW_SETUP === "true") {
-    const secret = process.env.ADMIN_BOOTSTRAP_SECRET;
-    if (!secret) return false;
-    return req.headers.get("x-bootstrap-secret") === secret;
+  // Bootstrap is OFF by default. Requires ALLOW_SETUP=true AND a strong secret (min 16 chars).
+  if (process.env.ALLOW_SETUP !== "true") return false;
+  const secret = process.env.ADMIN_BOOTSTRAP_SECRET || "";
+  if (secret.length < 16) return false;
+  const hdr = req.headers.get("x-bootstrap-secret") || "";
+  if (!hdr || hdr.length !== secret.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(hdr), Buffer.from(secret));
+  } catch {
+    return false;
   }
-  const secret = process.env.ADMIN_BOOTSTRAP_SECRET;
-  if (secret) {
-    return req.headers.get("x-bootstrap-secret") === secret;
-  }
-  return process.env.NODE_ENV !== "production";
 }
 
 async function ensureMustChangeColumn() {
@@ -38,7 +40,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error:
-          "Seed admin is disabled. Set ALLOW_SETUP=true and ADMIN_BOOTSTRAP_SECRET, then remove them after setup.",
+          "Seed admin is disabled. Set ALLOW_SETUP=true and ADMIN_BOOTSTRAP_SECRET (min 16 chars), send x-bootstrap-secret, then remove them after setup.",
       },
       { status: 403 }
     );
@@ -47,7 +49,6 @@ export async function POST(req: Request) {
   try {
     await ensureMustChangeColumn();
 
-    // Temporary password only if ADMIN_SEED_PASSWORD is set; otherwise random one-time
     const password =
       process.env.ADMIN_SEED_PASSWORD ||
       `Setup-${Math.random().toString(36).slice(2, 10)}!A1`;
