@@ -42,6 +42,7 @@ const providers: Provider[] = [
       email: { label: "Email", type: "email" },
       password: { label: "Password", type: "password" },
       adminSessionId: { label: "Admin session", type: "text" },
+      resetDevices: { label: "Reset devices", type: "text" },
     },
     async authorize(credentials) {
       if (!credentials?.email || !credentials?.password) return null;
@@ -89,27 +90,25 @@ const providers: Provider[] = [
 
       await clearLoginFailures(limitKey);
 
+      // adminSessionId from client is optional/legacy — cookie JWT is source of truth after login
       let adminSessionId = credentials.adminSessionId
         ? String(credentials.adminSessionId)
         : "";
+      const resetDevices =
+        String((credentials as { resetDevices?: string }).resetDevices || "") ===
+        "true";
 
-      // NEVER block admin on device limit — wipe old rows and continue
       if (user.role === "ADMIN") {
-        try {
-          await prisma.adminDeviceSession.updateMany({
-            where: { userId: user.id, revokedAt: null },
-            data: { revokedAt: new Date() },
-          });
-        } catch {
-          /* */
-        }
-        try {
-          await prisma.$executeRawUnsafe(
-            `DELETE FROM "AdminDeviceSession" WHERE "userId" = $1`,
-            user.id
-          );
-        } catch {
-          /* */
+        // Device registry reset ONLY when explicitly requested
+        if (resetDevices) {
+          try {
+            await prisma.adminDeviceSession.updateMany({
+              where: { userId: user.id, revokedAt: null },
+              data: { revokedAt: new Date() },
+            });
+          } catch {
+            /* */
+          }
         }
 
         const sid =
@@ -129,7 +128,7 @@ const providers: Provider[] = [
             },
           });
         } catch {
-          /* tracking optional */
+          /* tracking optional — auth still succeeds */
         }
       }
 
