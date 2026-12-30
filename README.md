@@ -1,15 +1,19 @@
-# HAMA ENTERPRISE NG — E-Commerce Store
+# HAMA ENTERPRISE NG — Store
 
-Official store for **HAMA ENTERPRISE NG**.
+E-commerce for **HAMA ENTERPRISE NG** physical goods.
 
-Next.js · Prisma · NextAuth · OPay-ready · Vercel
+**Stack:** Next.js · Prisma · PostgreSQL · NextAuth · Vercel Blob · OPay-ready
 
-## Security notice
+Live: https://hama-enterprise-store.vercel.app
 
-- **Never commit** `.env` or real API keys, database passwords, or tokens.
-- Only `.env.example` (empty placeholders) belongs in Git.
-- Put real secrets only in **Vercel → Settings → Environment Variables**.
-- If a secret was ever shared in chat or a screenshot, **rotate it** (create a new key and revoke the old one).
+## Security
+
+- Never commit `.env` or real secrets. Use **Vercel → Environment Variables**.
+- **Bootstrap is off by default.** `/api/seed-admin` only works when `ALLOW_SETUP=true` **and** `ADMIN_BOOTSTRAP_SECRET` is at least 16 characters, sent as `x-bootstrap-secret`.
+- Admin authorization uses the **session cookie (JWT)** as source of truth. Client `sessionId` is optional/legacy at login only.
+- Device registry is **not** wiped on every login — only when the admin checks **Reset other devices**.
+- Portal SSO: `GET /api/admin/central-sso` with signed `exp` / `sig` using `ADMIN_SERVICE_KEY`.
+- Portal directory: `GET /api/enterprise/users` with `Authorization: Bearer <ADMIN_SERVICE_KEY>` lists store admins.
 
 ## Local development
 
@@ -18,28 +22,42 @@ git clone https://github.com/WebDevNinja12/hama-enterprise-store.git
 cd hama-enterprise-store
 npm install
 cp .env.example .env
-# Edit .env with YOUR values only on your machine
+# Fill .env on your machine only
 npx prisma db push
 npm run dev
 ```
 
-## Required environment variables
+## Environment variables
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | Postgres connection string |
-| `AUTH_SECRET` / `NEXTAUTH_SECRET` | Yes | Random session secret |
-| `NEXTAUTH_URL` | Yes in prod | Full site URL |
-| `RESEND_API_KEY` | For email | OTP, order updates |
-| `BLOB_READ_WRITE_TOKEN` | For uploads | Vercel Blob |
-| `OPAY_*` | For OPay pay | Merchant ID, public + secret keys |
-| `GOOGLE_CLIENT_*` | Optional | Google login |
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `DATABASE_URL` | Yes | Postgres |
+| `AUTH_SECRET` / `NEXTAUTH_SECRET` | Yes | Session signing |
+| `NEXTAUTH_URL` | Prod | Canonical site URL |
+| `ADMIN_SERVICE_KEY` | Portal | SSO + enterprise users API |
+| `RESEND_API_KEY` | Email | OTP / order mail |
+| `BLOB_READ_WRITE_TOKEN` | Media | Vercel Blob uploads |
+| `OPAY_*` | Optional | Card / cashier + webhook verify |
+| `GOOGLE_CLIENT_*` | Optional | Customer Google login |
+| `ALLOW_SETUP` | No | Must stay `false` in production |
+| `ADMIN_BOOTSTRAP_SECRET` | Emergency | Min 16 chars with ALLOW_SETUP |
 
-## Deploy on Vercel
+## Checkout & payments
 
-1. Import this GitHub repo
-2. Add environment variables (never in the repo)
-3. Deploy
-4. Run schema push if needed (`npx prisma db push` against production DB)
+- Prices and stock are taken from the **database** (client prices ignored).
+- Stock is decremented in a **transaction** with `stock >= quantity` (anti-oversell).
+- Optional `Idempotency-Key` header prevents duplicate orders.
+- OPay webhook: `/api/webhooks/opay` — signature verified when `OPAY_SECRET_KEY` is set; already-paid orders are idempotent.
+
+## Admin
+
+- Sign-in: `/admin/login` (separate from customer `/login`).
+- Settings: password + email.
+- Security: device list, revoke, block; password via Settings.
+- Gallery / products: upload via Blob (`https://` only).
+
+## Design
+
+Unified enterprise **navy / gold** design tokens for storefront, account, and admin, with **light and dark** mode.
 
 © HAMA ENTERPRISE NG
