@@ -4,7 +4,7 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-/** Prefer the newest linked store (hamadatabase_*), then plain DATABASE_URL. */
+/** Prefer linked store URLs, then plain DATABASE_URL (use pooled URL on Vercel). */
 function resolveDatabaseUrl(): string | undefined {
   return (
     process.env.hamadatabase_DATABASE_URL ||
@@ -22,6 +22,10 @@ function resolveDatabaseUrl(): string | undefined {
 
 const datasourceUrl = resolveDatabaseUrl();
 
+/**
+ * One PrismaClient per serverless isolate.
+ * Always cache on globalThis (including production) to avoid connection storms.
+ */
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
@@ -29,4 +33,4 @@ export const prisma =
     ...(datasourceUrl ? { datasourceUrl } : {}),
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+globalForPrisma.prisma = prisma;

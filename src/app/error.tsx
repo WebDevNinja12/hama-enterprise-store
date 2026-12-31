@@ -11,25 +11,29 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    console.error("[ui-error]", error?.message, error?.digest);
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 text-center">
-      <p className="section-label mb-2">Something went wrong</p>
-      <h1 className="mb-3 text-2xl font-bold text-[var(--heading)]">
-        Temporary error
-      </h1>
-      <p className="mb-6 text-sm text-[var(--muted)]">
-        The page hit an unexpected problem. You can try again — the store will
-        recover automatically when possible.
+    <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
+      <h1 className="text-xl font-semibold text-slate-900">Something went wrong</h1>
+      <p className="text-sm text-slate-600 max-w-md">
+        Please try again. If this keeps happening, contact support and mention reference{" "}
+        <code className="text-xs bg-slate-100 px-1 rounded">{error?.digest || "unknown"}</code>.
       </p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <button onClick={reset} className="btn-primary px-5 py-2.5 text-sm">
+      <div className="flex flex-wrap gap-2 justify-center">
+        <button
+          type="button"
+          onClick={() => reset()}
+          className="rounded-lg bg-slate-900 text-white text-sm px-4 py-2"
+        >
           Try again
         </button>
-        <Link href="/" className="btn-secondary px-5 py-2.5 text-sm">
-          Go home
+        <Link href="/" className="rounded-lg border border-slate-300 text-sm px-4 py-2">
+          Home
+        </Link>
+        <Link href="/api/clear-cookies" className="rounded-lg border border-slate-300 text-sm px-4 py-2">
+          Clear cookies
         </Link>
       </div>
     </div>
