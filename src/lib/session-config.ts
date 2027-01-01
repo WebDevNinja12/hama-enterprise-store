@@ -3,12 +3,16 @@
 export const SESSION = {
   /** Admin idle — 5 minutes of inactivity */
   ADMIN_IDLE_MS: 5 * 60 * 1000,
-  /** Customer idle timeout */
+  /** Customer idle timeout — 15 minutes */
   CUSTOMER_IDLE_MS: 15 * 60 * 1000,
   /** First-time / anonymous visitor cookie */
   VISITOR_MAX_AGE_SEC: 60 * 60,
-  /** Absolute max JWT lifetime (cookie maxAge) */
-  JWT_MAX_AGE_SEC: 30 * 60,
+  /**
+   * Absolute max JWT lifetime (cookie maxAge).
+   * Idle timeout still ends the session earlier.
+   * 8 hours absolute matches security baseline; idle is the real protection.
+   */
+  JWT_MAX_AGE_SEC: 8 * 60 * 60,
   /** Update lastActive at most this often */
   ACTIVITY_TOUCH_MS: 30 * 1000,
   /**
@@ -69,4 +73,8 @@ export function visitorCookieName() {
 
 export function csrfCookieName() {
   return isProduction() ? COOKIE_NAMES.CSRF : COOKIE_NAMES.CSRF_DEV;
+}
+
+export function cartCookieName() {
+  return isProduction() ? COOKIE_NAMES.CART_ID : COOKIE_NAMES.CART_ID_DEV;
 }

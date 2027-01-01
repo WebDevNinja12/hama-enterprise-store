@@ -1,34 +1,51 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { BAD_BOTS, ALLOWED_BOTS, OPAY_PATH } from "@/lib/session-config";
+import { BAD_BOTS, ALLOWED_BOTS, OPAY_PATH, PAYSTACK_PATH } from "@/lib/session-config";
+import { applySecurityHeaders } from "@/lib/security-headers";
 
 /**
- * Edge middleware: block abusive scrapers, allow search engines + payment webhooks.
- * Does not touch static assets or the image optimizer.
+ * Edge middleware:
+ * - Hide admin UI paths on the public store (404)
+ * - Block abusive scrapers; allow search engines + payment webhooks
+ * - Apply security headers
  */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Always allow Next internals, public assets, health
+  // Public store: never expose admin UI routes (use company-admin portal)
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/administrator") ||
+    pathname.startsWith("/dashboard/admin") ||
+    pathname === "/login/admin" ||
+    pathname === "/auth/admin"
+  ) {
+    return new NextResponse(null, { status: 404 });
+  }
+
+  // Always allow Next internals, public assets, health, webhooks
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
     pathname === "/logo.png" ||
     pathname === "/api/health" ||
-    pathname.startsWith("/api/webhooks")
+    pathname.startsWith("/api/webhooks") ||
+    pathname.startsWith("/api/clear-cookies")
   ) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    return applySecurityHeaders(res);
   }
 
-  // OPay callbacks/webhooks — do not bot-block
-  if (OPAY_PATH.test(pathname)) {
-    return NextResponse.next();
+  // Payment provider callbacks — do not bot-block
+  if (OPAY_PATH.test(pathname) || PAYSTACK_PATH.test(pathname)) {
+    const res = NextResponse.next();
+    return applySecurityHeaders(res);
   }
 
   const ua = req.headers.get("user-agent") || "";
 
-  // Empty UA on API is suspicious for public register/search
-  if (!ua && pathname.startsWith("/api/register")) {
+  // Empty UA on sensitive public APIs is suspicious
+  if (!ua && (pathname.startsWith("/api/register") || pathname.startsWith("/api/auth"))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -39,7 +56,8 @@ export function middleware(req: NextRequest) {
     });
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next();
+  return applySecurityHeaders(res);
 }
 
 export const config = {

@@ -5,10 +5,22 @@ import { prisma } from "@/lib/prisma";
 /**
  * Admin access: NextAuth session cookie is the source of truth.
  * Client-supplied sessionId is never required for authorization.
+ * Returns 401 when unauthenticated, 403 when authenticated but not admin.
  */
 export async function requireAdmin() {
   const session = await auth();
-  if (!session?.user?.id || session.user.role !== "ADMIN") {
+  if (!session?.user?.id) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: "Authentication required" },
+        { status: 401 }
+      ),
+      session: null,
+    };
+  }
+
+  if (session.user.role !== "ADMIN") {
     return {
       ok: false as const,
       response: NextResponse.json(
@@ -35,7 +47,7 @@ export async function requireAdmin() {
       };
     }
   } catch {
-    /* DB hiccup — still trust JWT if present */
+    /* DB hiccup — still trust JWT role if present; avoid lockout on transient DB errors */
   }
 
   return { ok: true as const, session, response: null };
