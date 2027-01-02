@@ -150,35 +150,37 @@ export default function CheckoutPage() {
 
     setPlacing(true);
     try {
+      const idempotencyKey =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `ck-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
         body: JSON.stringify({
           items: items.map((i) => ({
-            productId: i.id,
-            name: i.name,
+            id: i.id,
             slug: i.slug,
-            price: i.price,
             quantity: i.quantity,
           })),
-          customerEmail: String(form.email || "").trim().toLowerCase(),
-          customerPhone: String(form.phone || "").trim(),
-          shippingName: `${String(form.firstName || "").trim()} ${String(form.lastName || "").trim()}`.trim(),
-          shippingAddress: String(form.address || "").trim(),
-          shippingCity: String(form.city || "").trim(),
-          shippingState: form.state,
-          shippingPostal: String(form.postal || "").trim() || "000000",
-          shippingCountry: "NG",
-          paymentMethod,
+          firstName: String(form.firstName || "").trim(),
+          lastName: String(form.lastName || "").trim(),
+          email: String(form.email || "").trim().toLowerCase(),
+          phone: String(form.phone || "").trim(),
+          address: String(form.address || "").trim(),
+          city: String(form.city || "").trim(),
+          state: form.state,
+          postal: String(form.postal || "").trim() || "000000",
+          country: "NG",
+          paymentMethod: paymentMethod === "card" ? "opay" : paymentMethod,
           paymentReference: String(form.transferRef || "").trim() || undefined,
           notes:
             paymentMethod === "bank"
               ? `Bank transfer to ${BANK_DETAILS.accountNumber}. Ref: ${form.transferRef || "n/a"}`
               : undefined,
-          subtotal,
-          shipping,
-          total,
-          currency,
         }),
       });
       const data = await res.json();
